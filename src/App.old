@@ -1,0 +1,97 @@
+import { BrowserRouter, Route, Routes, Navigate } from 'react-router-dom';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import AuthGuard from './shared/guards/auth.guard';
+import HomeDashboardPage from './pages/HomeDashboardPage';
+import GuestGuard from './shared/guards/guest.guard';
+import ProfileSettingsPage from './pages/ProfileSettingsPage';
+import RegisterGuard from './shared/guards/register.guard';
+import EmailConfirmationPage from './pages/EmailConfirmationPage';
+import ChangeEmailPage from './pages/ChangeEmailPage';
+import PasswordResetPage from './pages/PasswordResetPage';
+import EmailPasswordResetPage from './pages/EmailPasswordResetPage';
+import PhonePasswordResetPage from './pages/PhonePasswordResetPage';
+import PasswordResetConfirmPage from './pages/PasswordResetConfirmPage';
+
+
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  redirect,
+} from '@tanstack/react-router';
+
+
+
+
+
+
+// import ChangePhonePage from './pages/ChangePhonePage';
+// import PhoneConfirmationPage from './pages/PhoneConfirmationPage';
+
+/**
+ * Componente principal da aplicação que define todas as rotas
+ * Estrutura reorganizada para evitar guards aninhados
+ */
+function App() {
+
+
+
+  // return (
+
+
+
+
+
+
+
+    // <BrowserRouter>
+    //   <Routes>
+    //     {/* Rota padrão - redireciona para login */}
+    //     <Route path="/" element={<Navigate to="/login" replace />} />
+
+    //     {/* Rotas para usuários não autenticados */}
+    //     <Route path="/login" element={<GuestGuard><LoginPage /></GuestGuard>} />
+    //     <Route path="/register" element={<GuestGuard><RegisterPage /></GuestGuard>} />
+        
+    //     {/* Rotas de recuperação de senha */}
+    //     <Route path="/password-reset" element={<GuestGuard><PasswordResetPage /></GuestGuard>} />
+    //     <Route path="/password-reset/email" element={<GuestGuard><EmailPasswordResetPage /></GuestGuard>} />
+    //     <Route path="/password-reset/phone" element={<GuestGuard><PhonePasswordResetPage /></GuestGuard>} />
+    //     <Route path="/password-reset/confirm/:uuid" element={<GuestGuard><PasswordResetConfirmPage /></GuestGuard>} />
+
+    //     {/* Rotas para processo de registro */}
+    //     <Route path="/register/email-confirmation" element={<RegisterGuard><EmailConfirmationPage /></RegisterGuard>} />
+    //     <Route path="/register/email-change" element={<RegisterGuard><ChangeEmailPage /></RegisterGuard>} />
+    //     {/* <Route path="/register/phone-confirmation" element={<RegisterGuard><PhoneConfirmationPage /></RegisterGuard>} />
+    //     <Route path="/register/phone-change" element={<RegisterGuard><ChangePhonePage /></RegisterGuard>} /> */}
+
+    //     {/* Rotas para usuários autenticados */}
+    //     <Route path="/dashboard" element={<AuthGuard><HomeDashboardPage /></AuthGuard>} />
+    //     <Route path="/dashboard/settings/profile" element={<AuthGuard><ProfileSettingsPage /></AuthGuard>} />
+        
+    //     {/* Rota para página não encontrada */}
+    //     <Route path="*" element={
+    //       <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gradient-to-b from-slate-50 to-slate-100">
+    //         <div className="text-center space-y-4">
+    //           <h1 className="text-6xl font-bold text-slate-800">404</h1>
+    //           <h2 className="text-2xl font-semibold text-slate-700">Página não encontrada</h2>
+    //           <p className="text-slate-600">A página que você está procurando não existe ou foi movida.</p>
+    //           <div className="mt-6">
+    //             <button 
+    //               onClick={() => window.history.back()} 
+    //               className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 transition-colors"
+    //             >
+    //               Voltar
+    //             </button>
+    //           </div>
+    //         </div>
+    //       </div>
+    //     } />
+    //   </Routes>
+    // </BrowserRouter>
+  // );
+}
+
+export default App;

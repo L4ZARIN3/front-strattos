@@ -8,10 +8,13 @@ import Button from '../../../shared/components/Button';
 import { useState, useCallback } from 'react';
 import { BaseForm } from '../../../components/forms/BaseForm';
 import { useEmailCooldown } from '../hooks/email.cooldown.hook';
-import { changeEmailConfirmation } from '../services/register.service';
-import { safeApiCall } from '../../../shared/services/safeApiCall';
 import { useRegisterStore } from '../store/register.store';
-
+import { ApiGenericResponse422, ApiSuccessResponse } from '../../../shared/types/api.types';
+import { EmailChangeRequest } from '../types/register.type';
+import { useEmailChangeMutation } from '../hooks/register.hook';
+import { ApiError } from '../../../shared/services/api';
+import { isApiGenericResponse422 } from '../../../shared/services/api';
+import { handleFormErrors } from '../../../shared/utils';
 
 const emailValidator = z
   .string()
@@ -21,11 +24,6 @@ const emailValidator = z
 const emailChangeSchema = z.object({
   email: emailValidator,
 });
-
-
-export interface EmailChangeType {
-  email: string;
-}
 
 export default function ChangeEmailPage() {
   const router = useRouter();
@@ -38,42 +36,45 @@ export default function ChangeEmailPage() {
   } = useRegisterStore();
 
 
-  const EmailChangeForm = useForm<EmailChangeType>({
+  const EmailChangeForm = useForm<EmailChangeRequest>({
     resolver: zodResolver(emailChangeSchema),
     defaultValues: {
       email: '',
     },
   });
-
   const { formState: { errors }, control } = EmailChangeForm;
+  const emailChangeMutation = useEmailChangeMutation();
 
-  const onSubmit = useCallback(async (data: EmailChangeType) => {
+  const onSubmit = useCallback(async (data: EmailChangeRequest) => {
+    setIsLoading(true);
+    emailChangeMutation.mutate(data, {
+      onSuccess: (res: ApiSuccessResponse<unknown>) => {
+        if (res.status == true) {
+          setEmailAutoSendAllowed(true);
+          router.navigate({ to: '/register/email-confirmation' });
+        }
+      },
+      onError: (err: ApiError<ApiGenericResponse422<EmailChangeRequest>>) => {
+        switch (err.code) {
+          case 422:
+            if (isApiGenericResponse422(err)) {
+              handleFormErrors(err.payload!.errors, setError);
+            }
+            break;
 
-    try {
-      setIsLoading(true);
-      const { success, response, error, httpCode } = await safeApiCall(() => changeEmailConfirmation(data.email));
+          default:
+            setError('Erro, aguarde e tente novamente.');
+            break;
+        }
 
-      if (success) {
-        setEmailAutoSendAllowed(true);
-        router.navigate({ to: '/register/email-confirmation' });
-        return;
-      }
+      },
+      onSettled: () => {
+        setIsLoading(false);
+        console.log("Sempre chamado, como se fosse um finally");
+      },
+    });
 
-      if (error && httpCode === 422) {
-        setError(response?.errors?.email.join('\n'));
-        return;
-      }
-
-      if (error) {
-        setError('Erro, aguarde e tente novamente.');
-      }
-
-    } catch (error) {
-      setError('Erro interno, aguarde e tente novamente.');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [router, setEmailAutoSendAllowed]);
+  }, [emailChangeMutation, router, setEmailAutoSendAllowed]);
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50 py-6 sm:py-12 px-4 sm:px-6 lg:px-8">

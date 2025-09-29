@@ -49,8 +49,6 @@ export const registerProcessRoute = createRoute({
       throw redirect({ to: '/register/phone-confirmation' });
     }
 
-    throw redirect({ to: '/dashboard' });
-
   },
 });
 

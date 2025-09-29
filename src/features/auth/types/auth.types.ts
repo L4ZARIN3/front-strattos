@@ -14,15 +14,14 @@ export interface LoginCredentialsRequest {
   otp?: string;
 }
 
-export interface Login200Response {
-  status: true;
+export interface LoginSuccessResponse {
   pending_actions: string[];
-  data: {
+  tokens: {
     access_token: string;
     refresh_token: string;
     token_type: string;
     expires_in: number;
-  };
+  }
 }
 
 // === ERROR TYPES ===

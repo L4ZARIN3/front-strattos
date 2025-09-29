@@ -1,4 +1,3 @@
-import { ApiGenericResponse422 } from "../../../shared/types/api.types";
 import { PendingAction } from "./confirmation.type";
 
 export interface RegisterUserRequest {
@@ -16,18 +15,24 @@ export interface RegisterUserRequest {
 }
 
 export interface RegisterSuccessResponse {
-  status: true;
-  message: string;
-  flag: string;
   pending_actions: PendingAction[];
-  data: {
+  tokens: {
     access_token: string;
     refresh_token: string;
     token_type: string;
     expires_in: number;
-  };
+  }
 }
 
-export type RegisterApiResponse =
-  | RegisterSuccessResponse
-  | ApiGenericResponse422;
+export interface SendEmailConfirmationSuccessResponse {
+  seconds_to_resend: number;
+}
+
+export interface SendEmailConfirmationTooManyRequestsResponse {
+  type: 'email';
+  seconds_to_resend: number;
+}
+
+export interface EmailChangeRequest {
+  email: string;
+}

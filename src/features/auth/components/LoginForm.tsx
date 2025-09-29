@@ -1,19 +1,36 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import Input from '../../../shared/components/Input';
 import { BaseForm } from '../../../components/forms';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema } from '../../../shared/validators';
-import { LoginCredentialsRequest } from '../types/auth.types';
+import { LoginCredentialsRequest, LoginSuccessResponse } from '../types/auth.types';
 import { CreditCard, Lock, Mail, Smartphone, X } from 'lucide-react';
 import { useAuthStore } from '../store/auth.store';
-import { ApiError } from '../../../shared/services/api';
+import { ApiError, ApiResponse } from '../../../shared/services/api';
 import { useRouter, Link } from '@tanstack/react-router';
 import { PendingRoutes } from '../../register/types/confirmation.type';
 import { useRegisterStore } from '../../register/store/register.store';
+import { useMutation } from '@tanstack/react-query';
+import { loginRequest } from '../services/auth.service';
 
 export default function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
+
+  const {
+    setEmailAutoSendAllowed,
+    setPhoneAutoSendAllowed,
+    setPendingRegister,
+    setEmailIsPending,
+    setPhoneIsPending,
+  } = useRegisterStore();
+
+  const {
+    setTokensFromData,
+    setAuthenticated,
+    setLoading,
+    isLoading
+  } = useAuthStore();
 
   const form = useForm<LoginCredentialsRequest>({
     resolver: zodResolver(loginSchema),
@@ -24,46 +41,49 @@ export default function LoginForm() {
     },
   });
 
-  const { doLogin, isLoading } = useAuthStore();
-
-  const {
-    setPhoneAutoSendAllowed,
-    setEmailAutoSendAllowed,
-  } = useRegisterStore();
-
   const { register, formState: { errors } } = form;
   const router = useRouter();
 
-  const onSubmit = useCallback(async (data: LoginCredentialsRequest) => {
-    try {
-      setFormError(null);
-      const response = await doLogin(data);
+  const loginMutation = useMutation<
+    ApiResponse<LoginSuccessResponse>,
+    ApiError,
+    LoginCredentialsRequest
+  >({
+    mutationFn: (data) => loginRequest(data),
+    onSuccess: (response: ApiResponse<LoginSuccessResponse>) => {
 
-      if (response.pending_actions.length > 0) {
-        const pendingRoute = PendingRoutes[response.pending_actions[0] as keyof typeof PendingRoutes];
-        setPhoneAutoSendAllowed(true);
-        setEmailAutoSendAllowed(true);
-        router.navigate({ to: pendingRoute });
-        return;
-      }
-
-      router.navigate({ to: '/dashboard' });
-    } catch (error: unknown) {
-      if (error instanceof ApiError) {
-        switch (error.status) {
-          case 401:
-            setFormError(error.message);
-            break;
-          default:
-            setFormError(error.message);
-            break;
+      if (response.status === true) {
+        setTokensFromData(response.data.tokens);
+        setAuthenticated(true);
+        if (response.data.pending_actions.length > 0) {
+          setPendingRegister(response.data.pending_actions.length > 0);
+          const emailSetup = response.data.pending_actions.includes('EMAIL_CONFIRMATION');
+          setEmailIsPending(emailSetup);
+          setEmailAutoSendAllowed(emailSetup);
+          const phoneSetup = response.data.pending_actions.includes('PHONE_CONFIRMATION');
+          setPhoneIsPending(phoneSetup);
+          setPhoneAutoSendAllowed(phoneSetup);
+          const pendingRoute = PendingRoutes[response.data.pending_actions[0] as keyof typeof PendingRoutes];
+          router.navigate({ to: pendingRoute });
+          return;
         }
-      } else {
-        setFormError('Ocorreu um erro inesperado.');
-        console.error(error);
+        router.navigate({ to: '/dashboard' });
       }
-    }
-  }, [doLogin, setPhoneAutoSendAllowed, setEmailAutoSendAllowed, router]);
+
+    },
+    onError: (error) => {
+      setFormError(error.message);
+    },
+    onSettled: () => {
+      setLoading(false);
+      console.log("Sempre chamado, como se fosse um finally");
+    },
+  });
+
+  const onSubmit = (data: LoginCredentialsRequest) => {
+    setLoading(true);
+    loginMutation.mutate(data);
+  };
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gradient-to-b from-slate-50 to-slate-100 py-6 sm:py-12 px-4 sm:px-6 lg:px-8">

@@ -1,16 +1,16 @@
-import axios, { AxiosError, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from "axios";
+import axios, {
+  AxiosError,
+  AxiosRequestConfig,
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+} from "axios";
 import { useAuthStore } from "../../features/auth/store/auth.store";
-import { ApiGenericResponse422 } from "../types/api.types";
+import { ApiErrorType, ApiGenericResponse422 } from "../types/api.types";
 
-/**
- * Base URL da API
- */
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL || "https://api.teste.com";
+/** Base URL da API */
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://api.teste.com";
 
-/**
- * Tipos de erro possíveis de conexão
- */
+/** Tipos de erro de conexão */
 export enum ConnectionErrorType {
   NETWORK_ERROR = "NETWORK_ERROR",
   TIMEOUT = "TIMEOUT",
@@ -18,45 +18,14 @@ export enum ConnectionErrorType {
   UNKNOWN = "UNKNOWN",
 }
 
-
-type Response<T> = {
-  status: boolean;
-  data: T;
-};
-
-/**
- * Estrutura de resposta padrão para sucesso
- */
-export interface ApiSuccessResponse<T = unknown> {
-  status: true;
-  flag?: string;
-  message?: string;
-  data: T; // Obrigatório em caso de sucesso
-}
-
-/**
- * Estrutura de resposta padrão para erro
- */
-export interface ApiErrorResponse {
-  status: false;
-  message: string;
-  flag?: string;
-}
-
-/**
- * União dos tipos de resposta - discriminated union baseada no campo 'status'
- */
-export type ApiResponse<T = unknown> = ApiSuccessResponse<T> | ApiErrorResponse;
-
-/**
- * Classe de erro customizada
- */
-export class ApiError extends Error {
+/** Classe de erro da API */
+export class ApiError<TPayload = unknown> extends Error {
   constructor(
     message: string,
-    public status?: number,
-    public code?: string,
-    public payload?: unknown, // Mudança para aceitar qualquer tipo
+    public code?: number,
+    public type: ApiErrorType = ApiErrorType.ERROR,
+    public status?: boolean,
+    public payload?: TPayload,
     public connectionErrorType?: ConnectionErrorType
   ) {
     super(message);
@@ -64,9 +33,7 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * Limpa sessão global
- */
+/** Limpa sessão global */
 const clearSession = () => {
   useAuthStore.getState().logout();
   sessionStorage.clear();
@@ -75,75 +42,65 @@ const clearSession = () => {
   }
 };
 
-/**
- * Instância do Axios com configurações base
- */
+/** Instância Axios */
 const apiInstance = axios.create({
   baseURL: API_BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-  timeout: 30000, // 30 segundos de timeout
+  headers: { "Content-Type": "application/json" },
+  timeout: 30000,
 });
 
-// Variáveis para gerenciamento de refresh
+// Controle de refresh token
 let isRefreshing = false;
 let refreshPromise: Promise<string> | null = null;
-let failedQueue: Array<{ resolve: (value: string) => void; reject: (reason?: unknown) => void }> = [];
+let failedQueue: Array<{
+  resolve: (value: string) => void;
+  reject: (reason?: unknown) => void;
+}> = [];
 
-/** ========== Auth helpers ========== */
+/** Helpers Auth */
 const getAccessToken = () => useAuthStore.getState().getAccessToken();
 const getRefreshToken = () => useAuthStore.getState().getRefreshToken();
 const isTokenExpired = () => useAuthStore.getState().isTokenExpired();
 
 const refreshAccessToken = async (): Promise<string> => {
   const refreshToken = getRefreshToken();
-  if (!refreshToken) {
-    throw new ApiError("Refresh token não disponível");
-  }
+  if (!refreshToken) throw new ApiError("Refresh token não disponível");
 
-  try {
-      const response = await apiInstance.post<ApiSuccessResponse<{
-        access_token: string;
-        refresh_token: string;
-        expires_in: number;
-      }>>("/auth/refresh-token", { refresh_token: refreshToken });
+  const response = await apiInstance.post<{
+    access_token: string;
+    refresh_token: string;
+    expires_in: number;
+  }>("/auth/refresh-token", { refresh_token: refreshToken });
 
-      const { access_token, refresh_token, expires_in } = response.data.data;
-      useAuthStore.getState().setTokensFromData({
-        access_token,
-        refresh_token,
-        token_type: "Bearer",
-        expires_in,
-      });
-      return access_token;
-    } catch (err) {
-    console.error("[ApiClient] refreshAccessToken error", err);
-    throw err;
-  }
+  const { access_token, refresh_token, expires_in } = response.data;
+  useAuthStore.getState().setTokensFromData({
+    access_token,
+    refresh_token,
+    token_type: "Bearer",
+    expires_in,
+  });
+
+  return access_token;
 };
 
 const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue.forEach((prom) => {
-    if (error) {
-      prom.reject(error);
-    } else {
-      prom.resolve(token!);
-    }
+    if (error) prom.reject(error);
+    else prom.resolve(token!);
   });
   failedQueue = [];
 };
 
-/** ========== Connection Error Helpers ========== */
+/** Identifica tipo de erro de conexão */
 const identifyConnectionErrorType = (error: AxiosError): ConnectionErrorType => {
   if (error.code === "ERR_NETWORK") return ConnectionErrorType.NETWORK_ERROR;
   if (error.code === "ECONNABORTED") return ConnectionErrorType.TIMEOUT;
-  if (error.response && [500, 502, 503].includes(error.response.status)) {
+  if (error.response && [500, 502, 503].includes(error.response.status))
     return ConnectionErrorType.SERVER_UNAVAILABLE;
-  }
   return ConnectionErrorType.UNKNOWN;
 };
 
+/** Mensagens amigáveis */
 const connectionErrorMessage = (type: ConnectionErrorType): string => {
   switch (type) {
     case ConnectionErrorType.NETWORK_ERROR:
@@ -157,161 +114,151 @@ const connectionErrorMessage = (type: ConnectionErrorType): string => {
   }
 };
 
-/** ========== Interceptor de Request (proativo para refresh se expirado) ========== */
-apiInstance.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
-  if (config.url?.includes("/auth/")) {
-    return config;
-  }
+/** Interceptor de request */
+apiInstance.interceptors.request.use(
+  async (config: InternalAxiosRequestConfig & { authenticated?: boolean }) => {
+    const isAuthenticated =
+      config.authenticated !== false && !config.url?.includes("/auth/");
+    if (!isAuthenticated) return config;
 
-  let token = getAccessToken();
-
-  if (token && isTokenExpired()) {
-    if (isRefreshing) {
-      if (refreshPromise) {
+    let token = getAccessToken();
+    if (token && isTokenExpired()) {
+      if (isRefreshing) {
+        if (refreshPromise) token = await refreshPromise;
+      } else {
+        isRefreshing = true;
+        refreshPromise = refreshAccessToken()
+          .catch((err) => {
+            clearSession();
+            throw err;
+          })
+          .finally(() => {
+            isRefreshing = false;
+            refreshPromise = null;
+          });
         token = await refreshPromise;
       }
-    } else {
-      isRefreshing = true;
-      refreshPromise = refreshAccessToken()
-        .catch((err) => {
-          clearSession();
-          throw err;
-        })
-        .finally(() => {
-          isRefreshing = false;
-          refreshPromise = null;
-        });
-      token = await refreshPromise;
     }
-  }
 
-  if (token) {
+    if (!token)
+      throw new ApiError("Token de acesso não disponível para rota autenticada");
+
+    config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${token}`;
+    return config;
   }
+);
 
-  return config;
-});
-
-/** ========== Interceptor de Response (normalização, erros e refresh em 401) ========== */
+/** Interceptor de response (HTTP status code based) */
 apiInstance.interceptors.response.use(
-  (response: AxiosResponse<ApiResponse>) => {
-    const data = response.data;
-
-    // Melhoria: Lança erro se status === false, mesmo em status HTTP 200
-    if (data.status === false) {
-      throw new ApiError(
-        data.message || "Requisição falhou",
-        response.status,
-        data.flag, // Agora tipado corretamente
-        data
-      );
-    }
-
+  (response: AxiosResponse) => {
     return response;
   },
   async (error: AxiosError) => {
     const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
 
-    // Handle 401 com retry
-    if (
-      error.response?.status === 401 &&
-      !originalRequest._retry &&
-      !originalRequest.url?.includes("/auth/")
-    ) {
-      originalRequest._retry = true;
-
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          failedQueue.push({ resolve, reject });
-        })
-          .then((token) => {
-            if (originalRequest.headers) {
-              originalRequest.headers.Authorization = `Bearer ${token}`;
-            }
-            return apiInstance(originalRequest);
-          })
-          .catch((err) => Promise.reject(err));
-      }
-
-      isRefreshing = true;
-      try {
-        const newToken = await refreshAccessToken();
-        if (originalRequest.headers) {
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
-        }
-        processQueue(null, newToken);
-        return apiInstance(originalRequest);
-      } catch (err) {
-        processQueue(err);
-        clearSession();
-        return Promise.reject(err);
-      } finally {
-        isRefreshing = false;
-      }
-    }
-
-    // Handle erros HTTP específicos (422, 400, etc.) - NÃO são erros de conexão
     if (error.response) {
       const { status, data } = error.response;
-      
-      // Erro 422 - Validação/Regras de negócio
+
+      // 401 → refresh token
+      if (status === 401 && !originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
+        originalRequest._retry = true;
+
+        if (isRefreshing) {
+          return new Promise((resolve, reject) => {
+            failedQueue.push({ resolve, reject });
+          })
+            .then((token) => {
+              originalRequest.headers = originalRequest.headers || {};
+              originalRequest.headers.Authorization = `Bearer ${token}`;
+              return apiInstance(originalRequest);
+            })
+            .catch((err) => Promise.reject(err));
+        }
+
+        isRefreshing = true;
+        try {
+          const newToken = await refreshAccessToken();
+          originalRequest.headers = originalRequest.headers || {};
+          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          processQueue(null, newToken);
+          return apiInstance(originalRequest);
+        } catch (err) {
+          processQueue(err);
+          clearSession();
+          return Promise.reject(err);
+        } finally {
+          isRefreshing = false;
+        }
+      }
+
       if (status === 422) {
-        const validationData = data as ApiGenericResponse422;
-        throw new ApiError(
-          validationData?.message || "Erro de validação",
+        throw new ApiError<ApiGenericResponse422<undefined>>(
+          "Erro de validação",
           status,
-          undefined, // 422 não tem flag/code específico
-          validationData
+          ApiErrorType.FAILURE,
+          false,
+          data as ApiGenericResponse422<undefined>
         );
       }
-      
-      // Outros erros HTTP (400, 403, 404, 500, etc.) - formato da sua API
-      if (status >= 400) {
-        const errorData = data as ApiResponse;
-        throw new ApiError(
-          errorData?.message || `Erro HTTP ${status}`,
+
+      if (status === 429) {
+        throw new ApiError<unknown>(
+          "Muitas requisições",
           status,
-          errorData?.flag,
-          errorData
+          ApiErrorType.FAILURE,
+          false,
+          data
         );
       }
+
     }
 
-    // Handle erros de conexão APENAS quando não há response
+    // Erros de conexão
     const type = identifyConnectionErrorType(error);
     const msg = connectionErrorMessage(type);
-    return Promise.reject(new ApiError(msg, error.response?.status, error.code, undefined, type));
+
+    return Promise.reject(new ApiError(msg, error.response?.status, ApiErrorType.CONNECTION, false, undefined, type));
   }
 );
 
-/**
- * Cliente API funcional, pronto para uso com TanStack Query.
- * Cada método retorna Promise<ApiResponse<T>> se bem-sucedido, ou lança ApiError.
- * Integração com TanStack Query: useQuery({ queryKey: [...], queryFn: () => apiClient.get('/endpoint') })
- */
+/** API Client baseado em HTTP status */
 export const apiClient = {
-  get: async <T = unknown>(endpoint: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> => {
-    const response = await apiInstance.get<ApiResponse<T>>(endpoint, config);
+  get: async <T>(endpoint: string, config?: AxiosRequestConfig & { authenticated?: boolean }): Promise<T> => {
+    const response = await apiInstance.get<T>(endpoint, config);
     return response.data;
   },
 
-  post: async <T = unknown>(endpoint: string, body?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> => {
-    const response = await apiInstance.post<ApiResponse<T>>(endpoint, body, config);
+  post: async <T>(endpoint: string, body?: unknown, config?: AxiosRequestConfig & { authenticated?: boolean }): Promise<T> => {
+    const response = await apiInstance.post<T>(endpoint, body, config);
     return response.data;
   },
 
-  put: async <T = unknown>(endpoint: string, body?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> => {
-    const response = await apiInstance.put<ApiResponse<T>>(endpoint, body, config);
+  put: async <T>(endpoint: string, body?: unknown, config?: AxiosRequestConfig & { authenticated?: boolean }): Promise<T> => {
+    const response = await apiInstance.put<T>(endpoint, body, config);
     return response.data;
   },
 
-  patch: async <T = unknown>(endpoint: string, body?: unknown, config?: AxiosRequestConfig): Promise<ApiResponse<T>> => {
-    const response = await apiInstance.patch<ApiResponse<T>>(endpoint, body, config);
+  patch: async <T>(endpoint: string, body?: unknown, config?: AxiosRequestConfig & { authenticated?: boolean }): Promise<T> => {
+    const response = await apiInstance.patch<T>(endpoint, body, config);
     return response.data;
   },
 
-  delete: async <T = unknown>(endpoint: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> => {
-    const response = await apiInstance.delete<ApiResponse<T>>(endpoint, config);
+  delete: async <T>(endpoint: string, config?: AxiosRequestConfig & { authenticated?: boolean }): Promise<T> => {
+    const response = await apiInstance.delete<T>(endpoint, config);
     return response.data;
   },
 };
+
+
+export function isApiGenericResponse422(error: unknown): error is ApiGenericResponse422<undefined> {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'flag' in error &&
+    (error as { flag: string }).flag === 'FORM_VALIDATOR_ERROR' &&
+    'errors' in error &&
+    typeof (error as { errors: unknown }).errors === 'object' &&
+    (error as { errors: Record<string, unknown> }).errors !== null
+  );
+}

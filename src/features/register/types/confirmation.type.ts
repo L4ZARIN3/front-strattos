@@ -18,7 +18,7 @@ export interface RegisterSendCodeConfirmation429Response {
     }
 }
 
-export interface Code {
+export interface CodeRequest {
   code: string;
 }
 

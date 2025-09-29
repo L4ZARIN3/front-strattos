@@ -1,10 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User } from '../../../shared/types';
-import { Login200Response, LoginCredentialsRequest } from '../types/auth.types';
-import { loginRequest } from '../services/auth.service';
-import { useRegisterStore } from '../../register/store/register.store';
-
 
 interface AuthStore {
   user: User | null;
@@ -21,8 +17,6 @@ interface AuthStore {
   updateUser: (userData: User | null) => void;
   setLoading: (loading: boolean) => void;
 
-
-  doLogin: (data: LoginCredentialsRequest) => Promise<Login200Response>;
   logout: () => void;
 
   // Tokens
@@ -63,30 +57,6 @@ export const useAuthStore = create<AuthStore>()(
           expiresAt,
           isAuthenticated: true,
         });
-      },
-
-      doLogin: async (data: LoginCredentialsRequest) => {
-        try {
-          set({ isLoading: true });
-          const response = await loginRequest(data);
-
-          get().setTokensFromData({
-            access_token: response.data.access_token,
-            refresh_token: response.data.refresh_token,
-            token_type: response.data.token_type,
-            expires_in: response.data.expires_in,
-          });
-
-          const { setPendingRegister, setEmailIsPending, setPhoneIsPending } = useRegisterStore.getState();
-
-          setPendingRegister(response.pending_actions.length > 0);
-          setEmailIsPending(response.pending_actions.includes('EMAIL_CONFIRMATION'));
-          setPhoneIsPending(response.pending_actions.includes('PHONE_CONFIRMATION'))
-
-          return response;
-        } finally {
-          set({ isLoading: false });
-        }
       },
 
       logout: () =>

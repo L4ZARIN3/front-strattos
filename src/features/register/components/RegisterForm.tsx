@@ -2,13 +2,11 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation } from "@tanstack/react-query";
 
 import { formatCEP } from '../masks/cep.mask';
 import { formatPhone } from '../masks/phone.mask';
 import { registerFormSchema, RegisterFormData, formatDocument } from "../validators/registerSchema";
 import { RegisterSuccessResponse, RegisterUserRequest } from "../types/register.type";
-import { registerRequest } from "../services/register.service";
 
 import Input from "../../../shared/components/Input";
 import { BaseForm } from "../../../components/forms";
@@ -19,8 +17,10 @@ import { useRegisterStore } from "../store/register.store";
 import { router } from "../../../router";
 
 import { CreditCard, Building2, User, Mail, Phone, Lock, FileText, MapPin, Briefcase, Eye, EyeOff } from "lucide-react";
-import { ApiError, ApiResponse } from "../../../shared/services/api";
-import { ApiGenericResponse422 } from "../../../shared/types";
+import { ApiGenericResponse422, ApiSuccessResponse } from "../../../shared/types/api.types";
+import { useRegisterMutation } from "../hooks/register.hook";
+import { ApiError, isApiGenericResponse422 } from "../../../shared/services/api";
+import { handleFormErrors } from "../../../shared/utils";
 
 const ACCOUNT_TYPE_OPTIONS = [
   {
@@ -41,6 +41,7 @@ export default function RegisterForm() {
   const { setTokensFromData, setAuthenticated } = useAuthStore();
   const { setEmailAutoSendAllowed, setPhoneAutoSendAllowed, setPendingRegister, setEmailIsPending, setPhoneIsPending } = useRegisterStore();
 
+  const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirmation, setShowPasswordConfirmation] = useState(false);
 
@@ -71,50 +72,45 @@ export default function RegisterForm() {
     zipCode: data.zipCode.replace(/\D/g, ""),
   });
 
-  const registerMutation = useMutation<
-    ApiResponse<RegisterSuccessResponse>,
-    ApiError,
-    RegisterUserRequest
-  >({
-    mutationFn: (data) => registerRequest(data),
-    onSuccess: (response: ApiResponse<RegisterSuccessResponse>) => {
 
-      console.log(response)
-      // setPendingRegister(true);
-      // setEmailIsPending(true);
-      // setPhoneIsPending(true);
-      // setAuthenticated(true);
-
-      // setTokensFromData({
-      //   access_token: response.data.data.access_token,
-      //   refresh_token: response.data.refresh_token,
-      //   token_type: response.data.token_type,
-      //   expires_in: response.data.expires_in,
-      // });
-
-      // setEmailAutoSendAllowed(true);
-      // setPhoneAutoSendAllowed(true);
-      // router.navigate({ to: '/register/email-confirmation' });
-    },
-    onError: (error: ApiError) => {
-      if (error.status === 422) {
-        const validation = error.payload as ApiGenericResponse422;
-        const fieldErrors = validation.errors || {};
-        Object.entries(fieldErrors).forEach(([field, messages]) => {
-          setError(field as keyof RegisterFormData, {
-            type: 'server',
-            message: messages.join('\n'),
-          });
-        });
-      }
-    },
-  });
-
-  const { isPending: isLoading } = registerMutation;
-
+  const registerMutation = useRegisterMutation();
   const handleFormSubmit = (data: RegisterFormData) => {
-    const cleanData = prepareFormData(data);
-    registerMutation.mutate(cleanData);
+    setIsLoading(true);
+    const formData = prepareFormData(data);
+    registerMutation.mutate(formData, {
+
+      onSuccess: (res: ApiSuccessResponse<RegisterSuccessResponse>) => {
+        console.log(res.data.tokens);
+        setTokensFromData(res.data.tokens);
+        setPendingRegister(true);
+        setEmailIsPending(true);
+        setPhoneIsPending(true);
+        setAuthenticated(true);
+        setEmailAutoSendAllowed(true);
+        setPhoneAutoSendAllowed(true);
+        router.navigate({ to: '/register/email-confirmation' });
+      },
+
+      onError: (err: ApiError<ApiGenericResponse422<RegisterSuccessResponse>>) => {
+        switch (err.code) {
+          case 422:
+
+            if (isApiGenericResponse422(err)) {
+              handleFormErrors(err.payload!.errors, setError);
+            }
+            
+            break;
+
+          default:
+            console.log(err);
+            break;
+        }
+      },
+      onSettled: () => {
+        setIsLoading(false);
+        console.log("Sempre chamado, como se fosse um finally");
+      },
+    });
   };
 
   return (

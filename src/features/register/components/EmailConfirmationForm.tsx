@@ -5,10 +5,12 @@ import { CodeInput } from '../../../components/ui';
 import { BaseForm } from '../../../components/forms';
 import { useRegisterStore } from '../store/register.store';
 import { useEmailCooldown } from '../hooks/email.cooldown.hook';
-import { sendEmailConfirmation, verifyEmailConfirmation } from '../services/register.service';
 import { useRouter } from '@tanstack/react-router';
-import { safeApiCall } from '../../../shared/services/safeApiCall';
-import { Code } from '../types/confirmation.type';
+import { CodeRequest } from '../types/confirmation.type';
+import { useVerifyEmailConfirmationMutation } from '../hooks/register.hook';
+import { ApiGenericResponse422, ApiSuccessResponse } from '../../../shared/types/api.types';
+import { ApiError, isApiGenericResponse422 } from '../../../shared/services/api';
+import { handleFormErrors } from '../../../shared/utils';
 
 const EmailConfirmationForm: React.FC = React.memo(() => {
   const router = useRouter();
@@ -19,7 +21,7 @@ const EmailConfirmationForm: React.FC = React.memo(() => {
 
   const didAutoSend = useRef(false);
 
-  const form = useForm<Code>({
+  const form = useForm<CodeRequest>({
     defaultValues: {
       code: '',
     },
@@ -34,36 +36,38 @@ const EmailConfirmationForm: React.FC = React.memo(() => {
     }
   }, [cooldown]);
 
-  const handleFormSubmit = async (data: Code) => {
+  const emailConfirmationMutation = useVerifyEmailConfirmationMutation();
 
-    try {
-      setLoading(true);
-      const { success, response, error, httpCode, errorMessage } = await safeApiCall(() => verifyEmailConfirmation(data.code));
+  const handleFormSubmit = async (data: CodeRequest) => {
 
-      if (success) {
-        setEmailIsPending(false);
-        router.navigate({ to: '/register/phone-confirmation' });
-      }
+    setLoading(true);
+    emailConfirmationMutation.mutate(data, {
+      onSuccess: (response: ApiSuccessResponse<unknown>) => {
+        if (response.status == true) {
+          setEmailIsPending(false);
+          router.navigate({ to: '/register/phone-confirmation' });
+        }
+      },
+      onError: (err: ApiError<ApiGenericResponse422<CodeRequest>>) => {
 
-      if (error && httpCode === 422) {
-        setError(response?.errors?.code.join('\n') ?? 'Código inválido');
-      }
+        if (isApiGenericResponse422(err)) {
+          handleFormErrors(err.payload!.errors, setError);
+        }
+        setError('Erro inesperado');
+      },
+      onSettled: () => {
+        setLoading(false);
+        console.log("Sempre chamado, como se fosse um finally");
+      },
+    });
 
-      if (error) {
-        setError(errorMessage ?? 'Erro inesperado');
-      }
-    
-    } catch (err: any) {
-      console.log('Erro desconhecido, aguarde e tente novamente', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+  }
+
 
   const handleResendEmail = useCallback(async () => {
     try {
       setIsResending(true);
-      const { success, response, error, errorMessage, httpCode } = await safeApiCall(() => sendEmailConfirmation());
+      useSendEmailConfirmation
       if (success) {
         setEmailResendCooldown(response?.data?.seconds_to_resend ?? 0);
       }

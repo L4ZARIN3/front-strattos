@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from 'react';
-import { FieldErrors, FieldValues } from 'react-hook-form';
+import { FieldErrors } from 'react-hook-form';
 
 export interface ValidationRule<T = any> {
   required?: boolean | string;

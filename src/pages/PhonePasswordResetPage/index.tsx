@@ -1,6 +1,6 @@
 import PageContainer from '../../shared/components/PageContainer';
 import Card from '../../shared/components/Card';
-import { PhonePasswordResetForm } from '../../features/recovery/components/PhonePasswordResetForm';
+import PhonePasswordResetForm from '../../features/recovery/pages/recovery-password-by-phone.page';
 
 export function PhonePasswordResetPage() {
   return (

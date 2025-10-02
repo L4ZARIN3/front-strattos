@@ -1,11 +1,10 @@
 // router.tsx
 import { createRootRoute, createRouter, Outlet } from '@tanstack/react-router';
 
-import { publicRoutes } from './routes/public.routes';
-import { registerRoutes } from './routes/register.routes';
-import { recoveryProcessRoutes } from './routes/recovery.account.routes';
+import { registerRoutes } from './features/register/routes/register.routes';
 import { dashboardRoutes } from './routes/dashboard/dashboard.routes';
 import NotFoundPage from './shared/components/NotFoundPage';
+import { publicRoutes } from './routes/public.routes';
 
 // --------------------
 // ROOT ROUTE
@@ -21,7 +20,6 @@ export const rootRoute = createRootRoute({
 const routeTree = rootRoute.addChildren([
   publicRoutes,
   registerRoutes,
-  recoveryProcessRoutes,
   dashboardRoutes,
 ]);
 

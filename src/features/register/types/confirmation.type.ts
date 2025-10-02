@@ -1,43 +1,34 @@
 import { ApiGenericResponse422 } from "../../../shared/types/api.types";
 
-export interface RegisterSendCodeConfirmation200Response {
-  status: boolean,
-  message: string,
-  data: {
-    seconds_to_resend: number;
-  }
-}
-
-export interface RegisterSendCodeConfirmation429Response {
-    status: boolean,
-    flag: string,
-    message: string,
-    data: {
-        type: string,
-        seconds_to_resend: number;
-    }
-}
-
 export interface CodeRequest {
   code: string;
 }
 
-export interface RegisterVerifyCodeConfirmation200Response {
-  status: boolean;
+export interface ConfirmCodeConfirmationResponse200 {
+  status: true;
   message: string;
   next_step?: string;
 }
 
-export interface RegisterVerifyCodeConfirmation400Response {
-  status: boolean;
-  flag: string;
+export interface ConfirmCodeConfirmationResponse410 {
+  status: false;
+  flag: 'EXCEEDED_CODE_ATTEMPTS';
   message: string;
-  data: null;
+  data: [];
+}
+
+export interface ConfirmCodeConfirmationResponse400 {
+  status: false;
+  flag: 'INVALID_CONFIRMATION_CODE';
+  message: string;
+  data: [
+    can_retry: boolean,
+  ];
 }
 
 export type PendingAction = "EMAIL_CONFIRMATION" | "PHONE_CONFIRMATION";
 
-export interface RegisterPendingActions403Response {
+export interface RegisterPendingActionsResponse403 {
   status: boolean;
   message: string;
   flag: "PENDING_ACTIONS";
@@ -49,7 +40,4 @@ export const PendingRoutes: Record<PendingAction, string> = {
   PHONE_CONFIRMATION: "/register/phone-confirmation",
 };
 
-export type VerifyEmailResponse =
-  | RegisterVerifyCodeConfirmation200Response
-  | RegisterVerifyCodeConfirmation400Response
-  | ApiGenericResponse422;
+export type ConfirmCodeFailureResponse = ApiGenericResponse422<CodeRequest> | ConfirmCodeConfirmationResponse400 | ConfirmCodeConfirmationResponse410;

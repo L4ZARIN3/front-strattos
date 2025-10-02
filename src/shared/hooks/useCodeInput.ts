@@ -38,7 +38,7 @@ export function useCodeInput({ length, onComplete, onChange }: UseCodeInputProps
   };
 
   const handleChange = (idx: number, raw: string) => {
-    let value = raw || '';
+    const value = raw || '';
     
     // Caso o usuário cole múltiplos caracteres num único input
     if (value.length > 1) {

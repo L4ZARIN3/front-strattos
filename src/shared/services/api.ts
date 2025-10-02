@@ -70,7 +70,8 @@ const refreshAccessToken = async (): Promise<string> => {
     access_token: string;
     refresh_token: string;
     expires_in: number;
-  }>("/auth/refresh-token", { refresh_token: refreshToken });
+    token_type: string;
+  }>("/auth/refresh-token", { refresh_token: refreshToken }, { authenticated: false });
 
   const { access_token, refresh_token, expires_in } = response.data;
   useAuthStore.getState().setTokensFromData({
@@ -117,15 +118,18 @@ const connectionErrorMessage = (type: ConnectionErrorType): string => {
 /** Interceptor de request */
 apiInstance.interceptors.request.use(
   async (config: InternalAxiosRequestConfig & { authenticated?: boolean }) => {
-    const isAuthenticated =
-      config.authenticated !== false && !config.url?.includes("/auth/");
+    const isAuthenticated = config.authenticated !== false;
     if (!isAuthenticated) return config;
 
     let token = getAccessToken();
-    if (token && isTokenExpired()) {
+    
+    // Verifica se o token está expirado e precisa ser renovado
+    if (isTokenExpired()) {
       if (isRefreshing) {
+        // Se já está renovando, aguarda a conclusão
         if (refreshPromise) token = await refreshPromise;
       } else {
+        // Inicia o processo de renovação
         isRefreshing = true;
         refreshPromise = refreshAccessToken()
           .catch((err) => {
@@ -143,8 +147,9 @@ apiInstance.interceptors.request.use(
     if (!token)
       throw new ApiError("Token de acesso não disponível para rota autenticada");
 
+    // Garante que o objeto headers exista e injeta o token
     config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
+    (config.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
     return config;
   }
 );
@@ -155,13 +160,13 @@ apiInstance.interceptors.response.use(
     return response;
   },
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean, authenticated?: boolean };
 
     if (error.response) {
       const { status, data } = error.response;
 
       // 401 → refresh token
-      if (status === 401 && !originalRequest._retry && !originalRequest.url?.includes("/auth/")) {
+      if (status === 401 && !originalRequest._retry && originalRequest.authenticated !== false) {
         originalRequest._retry = true;
 
         if (isRefreshing) {
@@ -170,26 +175,39 @@ apiInstance.interceptors.response.use(
           })
             .then((token) => {
               originalRequest.headers = originalRequest.headers || {};
-              originalRequest.headers.Authorization = `Bearer ${token}`;
+              (originalRequest.headers as Record<string, string>)["Authorization"] = `Bearer ${token}`;
               return apiInstance(originalRequest);
             })
             .catch((err) => Promise.reject(err));
         }
 
         isRefreshing = true;
+        refreshPromise = refreshAccessToken().finally(() => {
+          isRefreshing = false;
+          refreshPromise = null;
+        });
         try {
-          const newToken = await refreshAccessToken();
+          const newToken = await refreshPromise;
           originalRequest.headers = originalRequest.headers || {};
-          originalRequest.headers.Authorization = `Bearer ${newToken}`;
+          (originalRequest.headers as Record<string, string>)["Authorization"] = `Bearer ${newToken}`;
           processQueue(null, newToken);
           return apiInstance(originalRequest);
         } catch (err) {
-          processQueue(err);
+          processQueue(err as unknown);
           clearSession();
           return Promise.reject(err);
-        } finally {
-          isRefreshing = false;
         }
+      }
+
+
+      if ((status < 500 && status >= 400) && status !== 422 && status !== 429) {
+        throw new ApiError<unknown>(
+          "Erro de requisição",
+          status,
+          ApiErrorType.FAILURE,
+          false,
+          data
+        );
       }
 
       if (status === 422) {
@@ -212,6 +230,15 @@ apiInstance.interceptors.response.use(
         );
       }
 
+      if (status >= 500 && status < 600) {
+        throw new ApiError<unknown>(
+          "Erro no servidor",
+          status,
+          ApiErrorType.FAILURE,
+          false,
+          data
+        );
+      }
     }
 
     // Erros de conexão
@@ -250,15 +277,15 @@ export const apiClient = {
   },
 };
 
-
-export function isApiGenericResponse422(error: unknown): error is ApiGenericResponse422<undefined> {
+export function isApiGenericResponse422<T>(
+  payload: unknown
+): payload is ApiGenericResponse422<T> {
   return (
-    typeof error === 'object' &&
-    error !== null &&
-    'flag' in error &&
-    (error as { flag: string }).flag === 'FORM_VALIDATOR_ERROR' &&
-    'errors' in error &&
-    typeof (error as { errors: unknown }).errors === 'object' &&
-    (error as { errors: Record<string, unknown> }).errors !== null
-  );
+    typeof payload === 'object' &&
+    payload !== null &&
+    'flag' in payload &&
+    (payload as any).flag === 'VALIDATION_ERROR' &&
+    'errors' in payload &&
+    typeof (payload as any).errors === 'object'
+  )
 }

@@ -4,7 +4,7 @@ export interface ApiSuccessResponse<T> {
   status: true;
   message: string;
   flag: string;
-  data: T;
+  data?: T;
 }
 
 export interface ApiErrorResponse {
@@ -27,10 +27,10 @@ export interface HttpResponse<T = unknown> {
 // Tipos para interceptadores de erro
 
 // Tipos para conexão
-export type ConnectionErrorType = 
-  | 'NETWORK_ERROR' 
-  | 'TIMEOUT' 
-  | 'SERVER_ERROR' 
+export type ConnectionErrorType =
+  | 'NETWORK_ERROR'
+  | 'TIMEOUT'
+  | 'SERVER_ERROR'
   | 'UNKNOWN_ERROR';
 
 export interface ConnectionError {
@@ -49,6 +49,13 @@ export interface ApiGenericResponse422<T> {
   status: false;
   flag: 'VALIDATION_ERROR';
   errors: {
-      [K in keyof T]?: string[];
+    [K in keyof T]?: string[];
   };
+}
+
+export interface ApiGenericResponse500 {
+  status: false;
+  flag: string;
+  message: string;
+  data?: [];
 }

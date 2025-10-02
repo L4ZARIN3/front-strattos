@@ -12,17 +12,6 @@ export function formatCurrency(value: number): string {
   }).format(value);
 }
 
-export function formatDocument(document: string, type: 'CPF' | 'CNPJ'): string {
-  if (type === 'CPF') {
-    return document.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
-  }
-  return document.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
-}
-
-export function formatPhone(phone: string): string {
-  return phone.replace(/(\d{2})(\d{5})(\d{4})/, '($1) $2-$3');
-}
-
 export function generateKey(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36);
 }
@@ -30,13 +19,6 @@ export function generateKey(): string {
 export function validateSafeName(name: string): boolean {
   const safeNameRegex = /^[a-zA-Z0-9_-]+$/;
   return safeNameRegex.test(name);
-}
-
-export function maskDocument(document: string, type: 'CPF' | 'CNPJ'): string {
-  if (type === 'CPF') {
-    return document.replace(/(\d{3})\d{3}(\d{3})(\d{2})/, '$1.***.$2-$3');
-  }
-  return document.replace(/(\d{2})\d{3}(\d{3})(\d{4})(\d{2})/, '$1.***.$2/****-$3');
 }
 
 export function sleep(ms: number): Promise<void> {

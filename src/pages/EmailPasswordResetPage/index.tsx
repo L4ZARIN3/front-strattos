@@ -1,7 +1,6 @@
-import React from 'react';
 import PageContainer from '../../shared/components/PageContainer';
 import Card from '../../shared/components/Card';
-import { EmailPasswordResetForm } from '../../features/recovery/components/EmailPasswordResetForm';
+import EmailPasswordResetForm from '../../features/recovery/pages/recovery-password-by-email.page';
 
 export function EmailPasswordResetPage() {
   return (

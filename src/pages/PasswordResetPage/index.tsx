@@ -1,18 +1,19 @@
-
-import Button from '../../shared/components/Button';
-import Card from '../../shared/components/Card';
-import PageContainer from '../../shared/components/PageContainer';
 import Text from '../../shared/components/Text';
+import Card from '../../shared/components/Card';
+import Button from '../../shared/components/Button';
+import { useNavigate } from '@tanstack/react-router';
+import PageContainer from '../../shared/components/PageContainer';
 
-export function PasswordResetPage() {
+export default function PasswordResetPage() {
+  
   const navigate = useNavigate();
 
   const handleMethodChoice = (method: 'email' | 'phone') => {
-    navigate(method === 'email' ? '/password-reset/email' : '/password-reset/phone');
+    navigate({ to: method === 'email' ? '/password-reset/email' : '/password-reset/phone' });
   };
 
   const handleGoToLogin = () => {
-    navigate('/login');
+    navigate({ to: '/login' });
   };
 
   return (
@@ -26,19 +27,19 @@ export function PasswordResetPage() {
               </svg>
             </div>
           </div>
-          
+
           <Text as="h1" className="text-2xl font-bold text-center mb-6 text-slate-800">
             Recuperação de Senha
           </Text>
-          
+
           <div className="space-y-6">
             <Text className="text-center mb-6 text-slate-600">
               Escolha como você deseja recuperar sua senha:
             </Text>
-            
+
             <div className="space-y-4">
-              <Button 
-                onClick={() => handleMethodChoice('email')} 
+              <Button
+                onClick={() => handleMethodChoice('email')}
                 className="w-full py-3 text-base font-medium shadow-md hover:shadow-lg transition-all flex items-center justify-center"
               >
                 <svg className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -46,9 +47,9 @@ export function PasswordResetPage() {
                 </svg>
                 Recuperar via Email
               </Button>
-              
-              <Button 
-                onClick={() => handleMethodChoice('phone')} 
+
+              <Button
+                onClick={() => handleMethodChoice('phone')}
                 className="w-full py-3 text-base font-medium shadow-md hover:shadow-lg transition-all flex items-center justify-center"
               >
                 <svg className="h-5 w-5 mr-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -57,11 +58,11 @@ export function PasswordResetPage() {
                 Recuperar via SMS
               </Button>
             </div>
-            
+
             <div className="text-center mt-6 border-t border-slate-200 pt-4">
               <Text className="text-sm text-slate-500 mb-2">Lembrou da sua senha?</Text>
-              <Button 
-                variant="outline" 
+              <Button
+                variant="outline"
                 onClick={handleGoToLogin}
                 className="hover:bg-slate-100"
               >
@@ -77,5 +78,3 @@ export function PasswordResetPage() {
     </PageContainer>
   );
 }
-
-export default PasswordResetPage;

@@ -27,13 +27,14 @@ export const CodeInput = React.memo<CodeInputProps>(({
   // Sincronizar com valor externo se fornecido
   useEffect(() => {
     if (value !== undefined) {
-      const chars = value
+      const cleaned = value
         .toUpperCase()
-        .padEnd(length, '')
-        .slice(0, length)
-        .split('');
-      setCodeChars(chars);
-      chars.forEach((char, idx) => {
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, length);
+      const chars = cleaned.split('');
+      const filled = Array.from({ length }, (_, idx) => chars[idx] ?? '');
+      setCodeChars(filled);
+      filled.forEach((char, idx) => {
         if (inputRefs.current[idx]) inputRefs.current[idx]!.value = char;
       });
     }

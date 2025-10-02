@@ -71,11 +71,8 @@ export const useAuthStore = create<AuthStore>()(
         }),
 
       getAccessToken: () => {
-        const { accessToken, expiresAt } = get();
-        if (expiresAt && Date.now() > expiresAt) {
-          get().logout();
-          return null;
-        }
+        const { accessToken } = get();
+        // Não faz logout automático aqui; o interceptor gerencia refresh do token
         return accessToken;
       },
 

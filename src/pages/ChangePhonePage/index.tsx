@@ -1,4 +1,4 @@
-import PhoneChangeForm from "../../features/register/components/PhoneChangeForm";
+import PhoneChangeForm from "../../features/register/pages/PhoneChangeForm";
 
 export default function ChangePhonePage() {
   return <PhoneChangeForm />;

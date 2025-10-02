@@ -1,4 +1,4 @@
-import EmailConfirmationForm from '../../features/register/components/EmailConfirmationForm';
+import EmailConfirmationForm from '../../features/register/pages/EmailConfirmationForm';
 
 export default function EmailConfirmationPage() {
   return <EmailConfirmationForm />;

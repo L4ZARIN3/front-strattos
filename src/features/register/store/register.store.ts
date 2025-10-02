@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { verifyPedingActions } from "../services/register.service";
+import { verifyPendingActionsRequest } from "../services/register.service";
 import { PendingAction } from "../types/confirmation.type";
 
 interface RegisterStore {
@@ -8,8 +8,8 @@ interface RegisterStore {
 
   isPendingRegister: boolean;
 
-  emailIsPending: boolean,
-  phoneIsPending: boolean,
+  emailIsPending: boolean;
+  phoneIsPending: boolean;
 
   emailResendUntil: number | null;
   phoneResendUntil: number | null;
@@ -40,6 +40,8 @@ interface RegisterStore {
 
   getEmailCooldownSecondsLeft: () => number;
   getPhoneCooldownSecondsLeft: () => number;
+
+  clearPersistedStore: () => void; // <-- novo método
 }
 
 export const useRegisterStore = create<RegisterStore>()(
@@ -61,7 +63,7 @@ export const useRegisterStore = create<RegisterStore>()(
       setLoading: (loading: boolean) => set({ isLoading: loading }),
 
       checkRegisterPending: async (): Promise<PendingAction> => {
-        const response = await verifyPedingActions();
+        const response = await verifyPendingActionsRequest();
         return response.data as PendingAction;
       },
 
@@ -117,19 +119,31 @@ export const useRegisterStore = create<RegisterStore>()(
         }
         return phoneAutoSendAllowed;
       },
+
+      clearPersistedStore: () => {
+        // limpa o storage persistido
+        useRegisterStore.persist.clearStorage();
+        // reseta manualmente o estado in-memory
+        set({
+          isLoading: false,
+          isPendingRegister: false,
+          emailIsPending: false,
+          phoneIsPending: false,
+          emailResendUntil: null,
+          phoneResendUntil: null,
+          emailAutoSendAllowed: false,
+          phoneAutoSendAllowed: false,
+        });
+      },
     }),
     {
       name: "auth-storage-register",
       partialize: (state) => ({
-        
         isPendingRegister: state.isPendingRegister,
-
         emailIsPending: state.emailIsPending,
         phoneIsPending: state.phoneIsPending,
-
         emailResendUntil: state.emailResendUntil,
         phoneResendUntil: state.phoneResendUntil,
-
         emailAutoSendAllowed: state.emailAutoSendAllowed,
         phoneAutoSendAllowed: state.phoneAutoSendAllowed,
       }),

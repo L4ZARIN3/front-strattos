@@ -1,7 +1,6 @@
-import React from 'react';
 import PageContainer from '../../shared/components/PageContainer';
 import Card from '../../shared/components/Card';
-import { PasswordResetConfirmForm } from '../../features/recovery/components/PasswordResetConfirmForm';
+import PasswordResetConfirmForm from '../../features/recovery/pages/password-reset-confirm.page';
 
 export function PasswordResetConfirmPage() {
   return (
